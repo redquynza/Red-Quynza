@@ -393,7 +393,7 @@ dialog.perfil::backdrop{ background:rgba(4,23,27,.66); -webkit-backdrop-filter:b
 .video p{ margin:0; color:var(--text-2); font-size:.97rem; }
 .convo{ display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:clamp(1.5rem, 4vw, 3.5rem); align-items:center; }
 .convo .video h3{ display:none; }
-.convo h3.t{ font-size:clamp(1.5rem, 2.4vw, 2rem); line-height:1.15; margin:0 0 .9rem; }
+.convo h3.t, .convo h2.t{ font-size:clamp(1.5rem, 2.4vw, 2rem); line-height:1.15; margin:0 0 .9rem; }
 .convo p{ margin:0 0 1rem; }
 .people{ font-size:.95rem; color:var(--text-2); border-top:1px solid var(--line-strong); padding-top:1rem; }
 .people b{ color:var(--ink); font-weight:600; }
