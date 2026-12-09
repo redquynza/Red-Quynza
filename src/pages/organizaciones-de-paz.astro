@@ -1,0 +1,299 @@
+---
+// Directorio de las organizaciones convocantes de la Cumbre de Paz y País (dic. 2026).
+// Datos: src/data/organizaciones-paz.json, generado con
+// D:\Asistencia de Investigación\Página Web\Organizaciones de Paz en el país\_exportar_web.py
+// (no editar el JSON a mano: corregir _datos.jsonl / _facebook.jsonl y volver a exportar).
+import Base from '../layouts/Base.astro';
+import orgsRaw from '../data/organizaciones-paz.json';
+import mapa from '../data/colombia-deptos.json';
+
+type Org = {
+  n: number; nombre: string; sigla: string; tipo: string; ambito: string; deptos: string[];
+  municipio: string; contexto: string; web: string; correo: string; telefono: string;
+  facebook: string; x: string; instagram: string;
+};
+const orgs = (orgsRaw as Org[]).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+// Conteo por departamento y centro aproximado de cada uno (para las burbujas del mapa)
+const conteo: Record<string, number> = {};
+for (const o of orgs) for (const d of o.deptos) conteo[d] = (conteo[d] || 0) + 1;
+const sinSede = orgs.filter((o) => o.deptos.length === 0).length;
+const conContacto = orgs.filter((o) => o.web || o.correo || o.facebook || o.x || o.instagram || o.telefono).length;
+const nDeptos = Object.keys(conteo).length;
+
+function centro(d: string) {
+  const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    x0 = Math.min(x0, nums[i]); x1 = Math.max(x1, nums[i]);
+    y0 = Math.min(y0, nums[i + 1]); y1 = Math.max(y1, nums[i + 1]);
+  }
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+}
+// Ajustes a ojo donde el centro de la caja cae fuera o al borde del departamento
+const CORRIGE: Record<string, { x: number; y: number }> = {
+  'Cundinamarca': { x: 252, y: 318 },
+  'Antioquia': { x: 160, y: 235 },
+  'Santander': { x: 268, y: 240 },
+  'Cauca': { x: 110, y: 470 },
+};
+const nivel = (c: number) => (c === 0 ? 0 : c === 1 ? 1 : c <= 3 ? 2 : c <= 10 ? 3 : 4);
+const deptos = (mapa.deptos as { name: string; d: string }[]).map((p) => ({
+  ...p,
+  c: conteo[p.name] || 0,
+  centro: CORRIGE[p.name] || centro(p.d),
+}));
+const burbujas = deptos.filter((p) => p.c > 0).sort((a, b) => b.c - a.c);
+const radio = (c: number) => 8 + Math.sqrt(c) * 2.2;
+
+const lugar = (o: Org) => {
+  const deps = o.deptos.map((x) => (x === 'Bogotá D.C.' ? 'Bogotá' : x));
+  const munis = o.municipio.split(/\s*[\/;,]\s*/).filter((m) => m && !deps.includes(m) && m !== 'Bogotá D.C.');
+  return [...munis, ...deps].join(' · ') || (o.ambito === 'Internacional' ? 'Fuera de Colombia' : 'Sin sede ubicada');
+};
+const textoBusqueda = (o: Org) =>
+  [o.nombre, o.sigla, o.tipo, o.municipio, o.deptos.join(' '), o.contexto].join(' ')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const xUrl = (h: string) => `https://x.com/${h}`;
+const igUrl = (h: string) => `https://www.instagram.com/${h}/`;
+const dominio = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').split('/')[0];
+
+const ld = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Organizaciones convocantes de la Cumbre de Paz y País',
+  numberOfItems: orgs.length,
+  itemListElement: orgs.map((o, i) => ({
+    '@type': 'ListItem', position: i + 1,
+    item: { '@type': 'Organization', name: o.nombre, ...(o.web ? { url: o.web } : {}) },
+  })),
+};
+---
+<Base
+  title="Organizaciones de paz en Colombia: directorio de la Cumbre de Paz y País · RED Quynza"
+  description={`Directorio de las ${orgs.length} organizaciones convocantes de la Cumbre de Paz y País: dónde están, qué hacen y cómo contactarlas. Mapa por departamento y buscador.`}
+  ld={ld}
+>
+  <main>
+    <section class="block tint-teal" id="directorio-paz">
+      <div class="wrap">
+        <div class="sec-grid sec-head">
+          <div>
+            <p class="kicker">Directorio</p>
+            <h1 class="como-h2">Organizaciones que trabajan por la <em>paz</em> en Colombia</h1>
+          </div>
+          <div>
+            <p class="intro">Las organizaciones que convocaron la Cumbre de Paz y País: movimientos campesinos, indígenas y afro, organizaciones de mujeres y de víctimas, iglesias, sindicatos, centros de pensamiento y universidades. Aquí está dónde trabaja cada una, qué hace y cómo buscarla.</p>
+            <ul class="op-cifras">
+              <li><b>{orgs.length}</b> organizaciones</li>
+              <li><b>{nDeptos}</b> departamentos con sede identificada</li>
+              <li><b>{conContacto}</b> con página o contacto público</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="mapa">
+      <div class="wrap op-grid">
+        <aside class="op-mapa">
+          <figure class="mapbox" style="margin:0">
+            <svg viewBox={mapa.viewBox} class="opmap" role="img" aria-label="Mapa de Colombia con el número de organizaciones con sede en cada departamento. Haz clic en un departamento para ver sus organizaciones.">
+              <Fragment set:html={mapa.inset} />
+              {deptos.map((p) => (
+                <path class={`dep n${nivel(p.c)}`} data-name={p.name} data-c={p.c} d={p.d} tabindex={p.c ? 0 : undefined} role={p.c ? 'button' : undefined} aria-label={p.c ? `${p.name}: ${p.c} ${p.c === 1 ? 'organización' : 'organizaciones'}` : undefined}>
+                  <title>{p.name}{p.c ? ` · ${p.c}` : ''}</title>
+                </path>
+              ))}
+              {burbujas.map((p) => (
+                <g class="burbuja" data-name={p.name} aria-hidden="true">
+                  <circle cx={p.centro.x} cy={p.centro.y} r={radio(p.c)} />
+                  <text x={p.centro.x} y={p.centro.y} dy=".35em">{p.c}</text>
+                </g>
+              ))}
+            </svg>
+            <figcaption class="mapmeta">
+              <span id="op-hover">Toca un departamento</span>
+              <span>Más color, más organizaciones</span>
+            </figcaption>
+          </figure>
+          <p class="note op-nota">Muchas organizaciones son nacionales y solo tienen oficina en Bogotá; el mapa muestra su sede, no todos los lugares donde trabajan.</p>
+        </aside>
+
+        <div class="op-lista">
+          <div class="op-filtros">
+            <label class="sr" for="op-q">Buscar organización</label>
+            <input id="op-q" type="search" placeholder="Busca por nombre, sigla, tema o ciudad…" autocomplete="off" />
+            <div class="op-chips" role="group" aria-label="Filtrar por alcance">
+              <button type="button" class="chip" data-ambito="" aria-pressed="true">Todas</button>
+              <button type="button" class="chip" data-ambito="Nacional" aria-pressed="false">Nacionales</button>
+              <button type="button" class="chip" data-ambito="Regional o local" aria-pressed="false">Regionales y locales</button>
+              <button type="button" class="chip" data-ambito="Internacional" aria-pressed="false">Internacionales</button>
+              <button type="button" class="chip" data-sinsede aria-pressed="false">Sin sede ubicada ({sinSede})</button>
+            </div>
+            <p class="op-estado" aria-live="polite">
+              <span id="op-cuenta">{orgs.length} organizaciones</span>
+              <span id="op-depto" hidden> en <b></b> <button type="button" class="op-quitar">Quitar filtro ✕</button></span>
+            </p>
+          </div>
+
+          <ol class="op-orgs">
+            {orgs.map((o) => (
+              <li class="org" id={`org-${o.n}`} data-deptos={o.deptos.join('|')} data-ambito={o.ambito} data-q={textoBusqueda(o)}>
+                <h3>{o.nombre}{o.sigla && o.sigla !== o.nombre && <span class="sigla"> {o.sigla}</span>}</h3>
+                <p class="meta">
+                  <span class="lugar">{lugar(o)}</span>
+                  {o.tipo && <span>{o.tipo}</span>}
+                </p>
+                {o.contexto && <p class="ctx">{o.contexto}</p>}
+                {(o.web || o.facebook || o.x || o.instagram || o.correo || o.telefono) ? (
+                  <ul class="enlaces">
+                    {o.web && <li><a href={o.web} target="_blank" rel="noopener">{dominio(o.web)} ↗</a></li>}
+                    {o.facebook && <li><a href={o.facebook} target="_blank" rel="noopener">Facebook</a></li>}
+                    {o.x && <li><a href={xUrl(o.x)} target="_blank" rel="noopener">X</a></li>}
+                    {o.instagram && <li><a href={igUrl(o.instagram)} target="_blank" rel="noopener">Instagram</a></li>}
+                    {o.correo && <li><a href={`mailto:${o.correo}`}>{o.correo}</a></li>}
+                    {o.telefono && <li><a href={`tel:+57${o.telefono.replace(/\D/g, '')}`}>{o.telefono}</a></li>}
+                  </ul>
+                ) : (
+                  <p class="sin-datos">Sin página ni contacto público. ¿La conoces? Escríbenos.</p>
+                )}
+              </li>
+            ))}
+          </ol>
+          <p class="op-vacio" hidden>No hay organizaciones con ese filtro.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block tint-sand" id="corregir">
+      <div class="wrap sec-grid">
+        <div><p class="kicker">Un directorio vivo</p><h2>¿Falta algo o hay un dato equivocado?</h2></div>
+        <div>
+          <p class="intro">Armamos esta lista en diciembre de 2026 con lo que cada organización publica en su sitio y en sus redes. Si eres parte de alguna y quieres corregir o completar sus datos, escríbenos por WhatsApp con el botón de la esquina.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<style>
+  .op-cifras{ list-style:none; margin:1.6rem 0 0; padding:0; display:flex; flex-wrap:wrap; gap:.6rem 2rem; }
+  .op-cifras li{ display:flex; align-items:baseline; gap:.45rem; color:var(--text-2); font-size:.95rem; }
+  .op-cifras b{ font-family:var(--serif); font-weight:650; font-size:clamp(2rem, 3.6vw, 2.8rem); line-height:1; letter-spacing:-.03em; color:var(--teal-ink); font-variation-settings:"SOFT" 100, "WONK" 1; }
+
+  .op-grid{ display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); gap:clamp(2rem, 5vw, 4.5rem); align-items:start; }
+  .op-mapa{ position:sticky; top:96px; }
+  .opmap{ display:block; width:100%; height:auto; max-height:calc(100vh - 190px); }
+  .opmap :global(.inset){ fill:none; stroke:var(--line-strong); stroke-dasharray:3 3; }
+  .opmap .dep{ stroke:var(--bg); stroke-width:.9; transition:fill .25s, opacity .25s; }
+  .opmap .n0{ fill:var(--sand-2); }
+  .opmap .n1{ fill:color-mix(in srgb, var(--teal) 30%, var(--sand-2)); }
+  .opmap .n2{ fill:color-mix(in srgb, var(--teal) 50%, var(--sand-2)); }
+  .opmap .n3{ fill:color-mix(in srgb, var(--teal) 75%, var(--sand-2)); }
+  .opmap .n4{ fill:var(--laguna); }
+  .opmap .dep:not(.n0){ cursor:pointer; }
+  .opmap .dep:not(.n0):hover, .opmap .dep:not(.n0):focus-visible{ fill:var(--coral); outline:none; }
+  .opmap .dep.sel{ fill:var(--coral); }
+  .opmap.filtrado .dep:not(.sel){ opacity:.45; }
+  .burbuja{ pointer-events:none; }
+  .burbuja circle{ fill:var(--ink); stroke:var(--bg); stroke-width:1.6; }
+  .burbuja text{ fill:var(--bg); font-family:var(--sans); font-weight:700; font-size:11px; text-anchor:middle; }
+  .op-nota{ margin:.9rem 0 0; max-width:46ch; }
+
+  .op-filtros{ position:sticky; top:74px; z-index:5; background:var(--bg); padding:.8rem 0 .6rem; border-bottom:1px solid var(--line); }
+  #op-q{ width:100%; font:inherit; font-size:1.02rem; padding:.9rem 1.1rem; border-radius:12px; border:1.5px solid var(--line-strong); background:var(--surface); color:var(--ink); }
+  #op-q:focus{ outline:none; border-color:var(--teal); box-shadow:0 0 0 4px color-mix(in srgb, var(--teal) 28%, transparent); }
+  .op-chips{ display:flex; flex-wrap:wrap; gap:.4rem; margin:.75rem 0 .5rem; }
+  .chip{ font:inherit; font-size:.86rem; font-weight:600; padding:.38rem .85rem; border-radius:999px; border:1.5px solid var(--line-strong); background:transparent; color:var(--ink); cursor:pointer; transition:background .2s, border-color .2s, color .2s; }
+  .chip:hover{ border-color:var(--teal); }
+  .chip[aria-pressed="true"]{ background:var(--ink); border-color:var(--ink); color:var(--bg); }
+  .op-estado{ margin:0; font-size:.9rem; color:var(--text-2); }
+  .op-estado b{ color:var(--ink); }
+  .op-quitar{ font:inherit; font-size:.84rem; font-weight:600; color:var(--coral-ink); background:none; border:0; padding:0 0 0 .4rem; cursor:pointer; }
+
+  .op-orgs{ list-style:none; margin:0; padding:0; }
+  .org{ padding:1.35rem 0 1.3rem; border-bottom:1px solid var(--line); scroll-margin-top:220px; }
+  .org h3{ margin:0 0 .3rem; font-weight:600; font-size:1.18rem; line-height:1.25; letter-spacing:-.01em; font-variation-settings:"SOFT" 100; }
+  .org .sigla{ font-family:var(--sans); font-size:.78rem; font-weight:700; letter-spacing:.06em; color:var(--teal-ink); white-space:nowrap; }
+  .org .meta{ display:flex; flex-wrap:wrap; gap:.2rem .9rem; margin:0 0 .5rem; font-size:.84rem; color:var(--text-2); }
+  .org .meta .lugar{ font-weight:600; color:var(--ink-2); }
+  .org .ctx{ margin:0 0 .6rem; font-size:.96rem; line-height:1.55; color:var(--ink); max-width:62ch; }
+  .enlaces{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:.35rem .5rem; }
+  .enlaces a{ display:inline-block; font-size:.84rem; font-weight:600; color:var(--teal-ink); text-decoration:none; padding:.22rem .65rem; border-radius:999px; background:color-mix(in srgb, var(--teal) 12%, transparent); overflow-wrap:anywhere; }
+  .enlaces a:hover{ background:var(--teal); color:var(--on-teal); }
+  .sin-datos{ margin:0; font-size:.86rem; font-style:italic; color:var(--muted); }
+  .op-vacio{ padding:2rem 0; color:var(--text-2); }
+  .org[hidden]{ display:none; }
+
+  @media (max-width: 900px){
+    .op-grid{ grid-template-columns:minmax(0,1fr); }
+    .op-mapa{ position:static; max-width:460px; margin-inline:auto; width:100%; }
+    .op-filtros{ top:64px; }
+  }
+</style>
+
+<script is:inline>
+(function(){
+  var svg = document.querySelector('.opmap');
+  var items = Array.prototype.slice.call(document.querySelectorAll('.op-orgs .org'));
+  var q = document.getElementById('op-q');
+  var cuenta = document.getElementById('op-cuenta');
+  var dbox = document.getElementById('op-depto');
+  var vacio = document.querySelector('.op-vacio');
+  var hover = document.getElementById('op-hover');
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.op-chips .chip'));
+  var estado = { depto: '', ambito: '', sinsede: false, q: '' };
+  var norm = function(s){ return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
+
+  function aplicar(){
+    var n = 0;
+    items.forEach(function(li){
+      var ok = true;
+      if (estado.depto) ok = li.dataset.deptos.split('|').indexOf(estado.depto) > -1;
+      if (ok && estado.ambito) ok = li.dataset.ambito === estado.ambito;
+      if (ok && estado.sinsede) ok = li.dataset.deptos === '';
+      if (ok && estado.q) ok = estado.q.split(/\s+/).every(function(t){ return li.dataset.q.indexOf(t) > -1; });
+      li.hidden = !ok; if (ok) n++;
+    });
+    cuenta.textContent = n + (n === 1 ? ' organización' : ' organizaciones');
+    dbox.hidden = !estado.depto;
+    if (estado.depto) dbox.querySelector('b').textContent = estado.depto;
+    vacio.hidden = n > 0;
+    svg.classList.toggle('filtrado', !!estado.depto);
+    svg.querySelectorAll('.dep').forEach(function(p){ p.classList.toggle('sel', p.dataset.name === estado.depto); });
+  }
+  function elegir(nombre){
+    estado.depto = estado.depto === nombre ? '' : nombre;
+    if (estado.depto) { estado.sinsede = false; chips.forEach(function(c){ if (c.hasAttribute('data-sinsede')) c.setAttribute('aria-pressed', 'false'); }); }
+    aplicar();
+    if (estado.depto && window.matchMedia('(max-width: 900px)').matches) {
+      document.querySelector('.op-lista').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+  svg.querySelectorAll('.dep').forEach(function(p){
+    var c = +p.dataset.c;
+    p.addEventListener('mouseenter', function(){ hover.textContent = p.dataset.name + (c ? ' · ' + c + (c === 1 ? ' organización' : ' organizaciones') : ' · ninguna con sede'); });
+    p.addEventListener('mouseleave', function(){ hover.textContent = estado.depto || 'Toca un departamento'; });
+    if (!c) return;
+    p.addEventListener('click', function(){ elegir(p.dataset.name); });
+    p.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir(p.dataset.name); } });
+  });
+  dbox.querySelector('.op-quitar').addEventListener('click', function(){ estado.depto = ''; hover.textContent = 'Toca un departamento'; aplicar(); });
+  chips.forEach(function(c){
+    c.addEventListener('click', function(){
+      if (c.hasAttribute('data-sinsede')) {
+        estado.sinsede = c.getAttribute('aria-pressed') !== 'true';
+        c.setAttribute('aria-pressed', estado.sinsede ? 'true' : 'false');
+        if (estado.sinsede) estado.depto = '';
+      } else {
+        estado.ambito = c.dataset.ambito;
+        chips.forEach(function(o){ if (!o.hasAttribute('data-sinsede')) o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
+      }
+      aplicar();
+    });
+  });
+  var t;
+  q.addEventListener('input', function(){ clearTimeout(t); t = setTimeout(function(){ estado.q = norm(q.value); aplicar(); }, 120); });
+})();
+</script>

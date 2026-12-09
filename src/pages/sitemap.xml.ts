@@ -4,7 +4,7 @@ import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { integrantes } from '../data/integrantes';
 
-const FIJAS = ['/', '/podcast/', '/publicaciones/', '/videos/', '/documentales/', '/textos/', '/boletin/', '/boletin/1/', '/la-red/', '/aportar/'];
+const FIJAS = ['/', '/podcast/', '/publicaciones/', '/videos/', '/documentales/', '/textos/', '/boletin/', '/boletin/1/', '/la-red/', '/organizaciones-de-paz/', '/aportar/'];
 
 export const GET: APIRoute = async ({ site }) => {
   const textos = await getCollection('textos');
