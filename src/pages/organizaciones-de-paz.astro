@@ -3,6 +3,8 @@
 // Datos: src/data/organizaciones-paz.json, generado con
 // D:\Asistencia de Investigación\Página Web\Organizaciones de Paz en el país\_exportar_web.py
 // (no editar el JSON a mano: corregir _datos.jsonl / _facebook.jsonl y volver a exportar).
+// Desde el 9 dic incluye las organizaciones sociales de DD. HH. de Medellín del listado ARCO
+// (fuente "medellin"): solo nombre, comuna y si es formal; sin datos de sus representantes.
 import Base from '../layouts/Base.astro';
 import orgsRaw from '../data/organizaciones-paz.json';
 import mapa from '../data/colombia-deptos.json';
@@ -10,7 +12,7 @@ import mapa from '../data/colombia-deptos.json';
 type Org = {
   n: number; nombre: string; sigla: string; tipo: string; ambito: string; deptos: string[];
   municipio: string; contexto: string; web: string; correo: string; telefono: string;
-  facebook: string; x: string; instagram: string;
+  facebook: string; x: string; instagram: string; fuente: string[]; comuna: string;
 };
 const orgs = (orgsRaw as Org[]).slice().sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 
@@ -20,6 +22,13 @@ for (const o of orgs) for (const d of o.deptos) conteo[d] = (conteo[d] || 0) + 1
 const sinSede = orgs.filter((o) => o.deptos.length === 0).length;
 const conContacto = orgs.filter((o) => o.web || o.correo || o.facebook || o.x || o.instagram || o.telefono).length;
 const nDeptos = Object.keys(conteo).length;
+const nCumbre = orgs.filter((o) => o.fuente.includes('cumbre')).length;
+const nMed = orgs.filter((o) => o.fuente.includes('medellin')).length;
+const numComuna = (c: string) => +(c.match(/\d+/)?.[0] || (c.startsWith('Corregimiento') ? 100 : 999));
+const ORDEN_CORR: Record<string, number> = { Palmitas: 50, 'San Cristóbal': 60, Altavista: 70, 'San Antonio de Prado': 80, 'Santa Elena': 90 };
+const claveComuna = (c: string) => (c.startsWith('Corregimiento') ? ORDEN_CORR[c.replace('Corregimiento ', '')] ?? 99 : numComuna(c));
+const comunas = [...new Set(orgs.map((o) => o.comuna).filter(Boolean))].sort((a, b) => claveComuna(a) - claveComuna(b));
+const cuentaComuna = (c: string) => orgs.filter((o) => o.comuna === c).length;
 
 function centro(d: string) {
   const nums = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
@@ -47,12 +56,13 @@ const burbujas = deptos.filter((p) => p.c > 0).sort((a, b) => b.c - a.c);
 const radio = (c: number) => 8 + Math.sqrt(c) * 2.2;
 
 const lugar = (o: Org) => {
+  if (o.comuna) return `${o.comuna} · Medellín`;
   const deps = o.deptos.map((x) => (x === 'Bogotá D.C.' ? 'Bogotá' : x));
   const munis = o.municipio.split(/\s*[\/;,]\s*/).filter((m) => m && !deps.includes(m) && m !== 'Bogotá D.C.');
   return [...munis, ...deps].join(' · ') || (o.ambito === 'Internacional' ? 'Fuera de Colombia' : 'Sin sede ubicada');
 };
 const textoBusqueda = (o: Org) =>
-  [o.nombre, o.sigla, o.tipo, o.municipio, o.deptos.join(' '), o.contexto].join(' ')
+  [o.nombre, o.sigla, o.tipo, o.municipio, o.comuna, o.deptos.join(' '), o.contexto].join(' ')
     .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const xUrl = (h: string) => `https://x.com/${h}`;
 const igUrl = (h: string) => `https://www.instagram.com/${h}/`;
@@ -61,7 +71,7 @@ const dominio = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/
 const ld = {
   '@context': 'https://schema.org',
   '@type': 'ItemList',
-  name: 'Organizaciones convocantes de la Cumbre de Paz y País',
+  name: 'Organizaciones de paz en Colombia: convocantes de la Cumbre de Paz y País y organizaciones sociales de Medellín',
   numberOfItems: orgs.length,
   itemListElement: orgs.map((o, i) => ({
     '@type': 'ListItem', position: i + 1,
@@ -70,8 +80,8 @@ const ld = {
 };
 ---
 <Base
-  title="Organizaciones de paz en Colombia: directorio de la Cumbre de Paz y País · RED Quynza"
-  description={`Directorio de las ${orgs.length} organizaciones convocantes de la Cumbre de Paz y País: dónde están, qué hacen y cómo contactarlas. Mapa por departamento y buscador.`}
+  title="Organizaciones de paz en Colombia y en Medellín: directorio · RED Quynza"
+  description={`Directorio de ${orgs.length} organizaciones de paz: las convocantes de la Cumbre de Paz y País y las organizaciones sociales de derechos humanos de Medellín, comuna por comuna. Mapa por departamento y buscador.`}
   ld={ld}
 >
   <main>
@@ -83,11 +93,12 @@ const ld = {
             <h1 class="como-h2">Organizaciones que trabajan por la <em>paz</em> en Colombia</h1>
           </div>
           <div>
-            <p class="intro">Las organizaciones que convocaron la Cumbre de Paz y País: movimientos campesinos, indígenas y afro, organizaciones de mujeres y de víctimas, iglesias, sindicatos, centros de pensamiento y universidades. Aquí está dónde trabaja cada una, qué hace y cómo buscarla.</p>
+            <p class="intro">Las organizaciones que convocaron la Cumbre de Paz y País (movimientos campesinos, indígenas y afro, organizaciones de mujeres y de víctimas, iglesias, sindicatos, centros de pensamiento y universidades) y las organizaciones sociales de derechos humanos de Medellín, comuna por comuna. Aquí está dónde trabaja cada una y cómo buscarla.</p>
             <ul class="op-cifras">
               <li><b>{orgs.length}</b> organizaciones</li>
-              <li><b>{nDeptos}</b> departamentos con sede identificada</li>
-              <li><b>{conContacto}</b> con página o contacto público</li>
+              <li><b>{nCumbre}</b> convocantes de la Cumbre</li>
+              <li><b>{nMed}</b> en las comunas de Medellín</li>
+              <li><b>{nDeptos}</b> departamentos con sede</li>
             </ul>
           </div>
         </div>
@@ -117,7 +128,7 @@ const ld = {
               <span>Más color, más organizaciones</span>
             </figcaption>
           </figure>
-          <p class="note op-nota">Muchas organizaciones son nacionales y solo tienen oficina en Bogotá; el mapa muestra su sede, no todos los lugares donde trabajan.</p>
+          <p class="note op-nota">Muchas organizaciones son nacionales y solo tienen oficina en Bogotá; el mapa muestra su sede, no todos los lugares donde trabajan. El número de Antioquia incluye las organizaciones de las comunas de Medellín.</p>
         </aside>
 
         <div class="op-lista">
@@ -131,6 +142,16 @@ const ld = {
               <button type="button" class="chip" data-ambito="Internacional" aria-pressed="false">Internacionales</button>
               <button type="button" class="chip" data-sinsede aria-pressed="false">Sin sede ubicada ({sinSede})</button>
             </div>
+            <div class="op-chips op-fuente" role="group" aria-label="Filtrar por listado">
+              <button type="button" class="chip" data-fuente="" aria-pressed="true">Toda la lista</button>
+              <button type="button" class="chip" data-fuente="cumbre" aria-pressed="false">Convocantes de la Cumbre ({nCumbre})</button>
+              <button type="button" class="chip" data-fuente="medellin" aria-pressed="false">Comunas de Medellín ({nMed})</button>
+              <label class="sr" for="op-comuna">Comuna o corregimiento de Medellín</label>
+              <select id="op-comuna">
+                <option value="">Comuna o corregimiento…</option>
+                {comunas.map((c) => <option value={c}>{c} ({cuentaComuna(c)})</option>)}
+              </select>
+            </div>
             <p class="op-estado" aria-live="polite">
               <span id="op-cuenta">{orgs.length} organizaciones</span>
               <span id="op-depto" hidden> en <b></b> <button type="button" class="op-quitar">Quitar filtro ✕</button></span>
@@ -139,11 +160,12 @@ const ld = {
 
           <ol class="op-orgs">
             {orgs.map((o) => (
-              <li class="org" id={`org-${o.n}`} data-deptos={o.deptos.join('|')} data-ambito={o.ambito} data-q={textoBusqueda(o)}>
+              <li class="org" id={`org-${o.n}`} data-deptos={o.deptos.join('|')} data-ambito={o.ambito} data-fuente={o.fuente.join('|')} data-comuna={o.comuna} data-q={textoBusqueda(o)}>
                 <h3>{o.nombre}{o.sigla && o.sigla !== o.nombre && <span class="sigla"> {o.sigla}</span>}</h3>
                 <p class="meta">
                   <span class="lugar">{lugar(o)}</span>
                   {o.tipo && <span>{o.tipo}</span>}
+                  {o.fuente.includes('cumbre') && <span class="tag-cumbre">Convocante de la Cumbre</span>}
                 </p>
                 {o.contexto && <p class="ctx">{o.contexto}</p>}
                 {(o.web || o.facebook || o.x || o.instagram || o.correo || o.telefono) ? (
@@ -156,7 +178,9 @@ const ld = {
                     {o.telefono && <li><a href={`tel:+57${o.telefono.replace(/\D/g, '')}`}>{o.telefono}</a></li>}
                   </ul>
                 ) : (
-                  <p class="sin-datos">Sin página ni contacto público. ¿La conoces? Escríbenos.</p>
+                  o.fuente.includes('cumbre')
+                    ? <p class="sin-datos">Sin página ni contacto público. ¿La conoces? Escríbenos.</p>
+                    : <p class="sin-datos">¿Quieres contactarla? Escríbenos por WhatsApp y te ponemos en contacto.</p>
                 )}
               </li>
             ))}
@@ -170,7 +194,7 @@ const ld = {
       <div class="wrap sec-grid">
         <div><p class="kicker">Un directorio vivo</p><h2>¿Falta algo o hay un dato equivocado?</h2></div>
         <div>
-          <p class="intro">Armamos esta lista en diciembre de 2026 con lo que cada organización publica en su sitio y en sus redes. Si eres parte de alguna y quieres corregir o completar sus datos, escríbenos por WhatsApp con el botón de la esquina.</p>
+          <p class="intro">Armamos esta lista en diciembre de 2026 con lo que cada organización convocante de la Cumbre publica en su sitio y en sus redes, y con el listado ARCO de organizaciones sociales de derechos humanos de Medellín. De las organizaciones de Medellín no publicamos los nombres ni los teléfonos de quienes las representan: si necesitas contactar a alguna, escríbenos. Si eres parte de una y quieres corregir o completar sus datos, también puedes escribirnos por WhatsApp con el botón de la esquina.</p>
         </div>
       </div>
     </section>
@@ -208,6 +232,10 @@ const ld = {
   .chip{ font:inherit; font-size:.86rem; font-weight:600; padding:.38rem .85rem; border-radius:999px; border:1.5px solid var(--line-strong); background:transparent; color:var(--ink); cursor:pointer; transition:background .2s, border-color .2s, color .2s; }
   .chip:hover{ border-color:var(--teal); }
   .chip[aria-pressed="true"]{ background:var(--ink); border-color:var(--ink); color:var(--bg); }
+  .op-fuente{ margin-top:0; align-items:center; }
+  #op-comuna{ font:inherit; font-size:.86rem; font-weight:600; padding:.36rem .8rem; border-radius:999px; border:1.5px solid var(--line-strong); background:var(--surface); color:var(--ink); max-width:100%; }
+  #op-comuna:focus{ outline:none; border-color:var(--teal); }
+  .tag-cumbre{ color:var(--coral-ink); font-weight:600; }
   .op-estado{ margin:0; font-size:.9rem; color:var(--text-2); }
   .op-estado b{ color:var(--ink); }
   .op-quitar{ font:inherit; font-size:.84rem; font-weight:600; color:var(--coral-ink); background:none; border:0; padding:0 0 0 .4rem; cursor:pointer; }
@@ -229,7 +257,8 @@ const ld = {
   @media (max-width: 900px){
     .op-grid{ grid-template-columns:minmax(0,1fr); }
     .op-mapa{ position:static; max-width:460px; margin-inline:auto; width:100%; }
-    .op-filtros{ top:64px; }
+    .op-filtros{ position:static; }
+    .org{ scroll-margin-top:90px; }
   }
 </style>
 
@@ -243,7 +272,8 @@ const ld = {
   var vacio = document.querySelector('.op-vacio');
   var hover = document.getElementById('op-hover');
   var chips = Array.prototype.slice.call(document.querySelectorAll('.op-chips .chip'));
-  var estado = { depto: '', ambito: '', sinsede: false, q: '' };
+  var estado = { depto: '', ambito: '', sinsede: false, q: '', fuente: '', comuna: '' };
+  var selComuna = document.getElementById('op-comuna');
   var norm = function(s){ return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(); };
 
   function aplicar(){
@@ -253,6 +283,8 @@ const ld = {
       if (estado.depto) ok = li.dataset.deptos.split('|').indexOf(estado.depto) > -1;
       if (ok && estado.ambito) ok = li.dataset.ambito === estado.ambito;
       if (ok && estado.sinsede) ok = li.dataset.deptos === '';
+      if (ok && estado.fuente) ok = li.dataset.fuente.split('|').indexOf(estado.fuente) > -1;
+      if (ok && estado.comuna) ok = li.dataset.comuna === estado.comuna;
       if (ok && estado.q) ok = estado.q.split(/\s+/).every(function(t){ return li.dataset.q.indexOf(t) > -1; });
       li.hidden = !ok; if (ok) n++;
     });
@@ -282,16 +314,31 @@ const ld = {
   dbox.querySelector('.op-quitar').addEventListener('click', function(){ estado.depto = ''; hover.textContent = 'Toca un departamento'; aplicar(); });
   chips.forEach(function(c){
     c.addEventListener('click', function(){
-      if (c.hasAttribute('data-sinsede')) {
+      if (c.hasAttribute('data-fuente')) {
+        estado.fuente = c.dataset.fuente;
+        chips.forEach(function(o){ if (o.hasAttribute('data-fuente')) o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
+        if (estado.fuente !== 'medellin') { estado.comuna = ''; selComuna.value = ''; }
+      } else if (c.hasAttribute('data-sinsede')) {
         estado.sinsede = c.getAttribute('aria-pressed') !== 'true';
         c.setAttribute('aria-pressed', estado.sinsede ? 'true' : 'false');
         if (estado.sinsede) estado.depto = '';
       } else {
         estado.ambito = c.dataset.ambito;
-        chips.forEach(function(o){ if (!o.hasAttribute('data-sinsede')) o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
+        chips.forEach(function(o){ if (o.hasAttribute('data-ambito')) o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
       }
       aplicar();
     });
+  });
+  selComuna.addEventListener('change', function(){
+    estado.comuna = selComuna.value;
+    if (estado.comuna) {
+      estado.fuente = 'medellin'; estado.depto = ''; estado.sinsede = false;
+      chips.forEach(function(o){
+        if (o.hasAttribute('data-fuente')) o.setAttribute('aria-pressed', o.dataset.fuente === 'medellin' ? 'true' : 'false');
+        if (o.hasAttribute('data-sinsede')) o.setAttribute('aria-pressed', 'false');
+      });
+    }
+    aplicar();
   });
   var t;
   q.addEventListener('input', function(){ clearTimeout(t); t = setTimeout(function(){ estado.q = norm(q.value); aplicar(); }, 120); });
