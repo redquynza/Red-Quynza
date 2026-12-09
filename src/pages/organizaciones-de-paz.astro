@@ -4,7 +4,7 @@
 // D:\Asistencia de Investigación\Página Web\Organizaciones de Paz en el país\_exportar_web.py
 // (no editar el JSON a mano: corregir _datos.jsonl / _facebook.jsonl y volver a exportar).
 // Desde el 9 dic incluye las organizaciones sociales de DD. HH. de Medellín del listado ARCO
-// (fuente "medellin"): solo nombre, comuna y si es formal; sin datos de sus representantes.
+// (fuente "medellin"): nombre, comuna, si es formal, celular y correo; nunca el nombre de quien la representa.
 import Base from '../layouts/Base.astro';
 import orgsRaw from '../data/organizaciones-paz.json';
 import mapa from '../data/colombia-deptos.json';
@@ -99,6 +99,7 @@ const ld = {
               <li><b>{nCumbre}</b> convocantes de la Cumbre</li>
               <li><b>{nMed}</b> en las comunas de Medellín</li>
               <li><b>{nDeptos}</b> departamentos con sede</li>
+              <li><b>{conContacto}</b> con teléfono, correo o página</li>
             </ul>
           </div>
         </div>
@@ -180,7 +181,7 @@ const ld = {
                 ) : (
                   o.fuente.includes('cumbre')
                     ? <p class="sin-datos">Sin página ni contacto público. ¿La conoces? Escríbenos.</p>
-                    : <p class="sin-datos">¿Quieres contactarla? Escríbenos por WhatsApp y te ponemos en contacto.</p>
+                    : <p class="sin-datos">Sin contacto registrado.</p>
                 )}
               </li>
             ))}
@@ -194,7 +195,7 @@ const ld = {
       <div class="wrap sec-grid">
         <div><p class="kicker">Un directorio vivo</p><h2>¿Falta algo o hay un dato equivocado?</h2></div>
         <div>
-          <p class="intro">Armamos esta lista en diciembre de 2026 con lo que cada organización convocante de la Cumbre publica en su sitio y en sus redes, y con el listado ARCO de organizaciones sociales de derechos humanos de Medellín. De las organizaciones de Medellín no publicamos los nombres ni los teléfonos de quienes las representan: si necesitas contactar a alguna, escríbenos. Si eres parte de una y quieres corregir o completar sus datos, también puedes escribirnos por WhatsApp con el botón de la esquina.</p>
+          <p class="intro">Armamos esta lista en diciembre de 2026 con lo que cada organización convocante de la Cumbre publica en su sitio y en sus redes, y con el listado ARCO de organizaciones sociales de derechos humanos de Medellín. Los teléfonos y correos de las organizaciones de Medellín vienen de ese listado. Si eres parte de alguna organización y quieres corregir o completar sus datos, escríbenos por WhatsApp con el botón de la esquina.</p>
         </div>
       </div>
     </section>
