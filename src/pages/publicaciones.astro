@@ -5,6 +5,41 @@ import { cargar, ZENODO, htmlTipos, htmlNodos, htmlTemas, htmlRecientes, htmlVid
 // El catálogo completo vive en Zenodo; aquí se muestra un resumen que se arma al construir
 // el sitio y se actualiza en el navegador (ver src/lib/zenodo.ts).
 const d = await cargar(fetch, true);
+
+// Bases de datos propias de la red, destacadas aquí. Cada una sale solo si su registro ya está
+// publicado en Zenodo (un borrador da 404 y el enlace quedaría roto).
+const BASES = [
+  {
+    id: 25215351,
+    titulo: 'Homicidios y suicidios en Colombia, municipio por municipio',
+    periodo: '1979-2025',
+    texto: 'Cada homicidio y cada suicidio que registró el DANE en sus Estadísticas Vitales, uno por fila, con el municipio, el año, el mes, el sitio de la muerte y quién era la víctima: sexo, edad, estado civil, nivel educativo, ocupación y pertenencia étnica. La red sistematizó los microdatos del DANE en un solo archivo, en Excel y en CSV.',
+    cifras: [
+      ['847.998', 'homicidios'],
+      ['87.219', 'suicidios'],
+      ['1.120', 'municipios'],
+      ['47', 'años'],
+    ],
+    fuente: 'https://microdatos.dane.gov.co/index.php/catalog/DEM-Microdatos',
+  },
+];
+// Devuelve el DOI del registro si ya está publicado; null si sigue en borrador o no responde.
+const publicada = async (id: number): Promise<string | null> => {
+  try {
+    const r = await fetch(`https://zenodo.org/api/records/${id}`, { headers: { 'User-Agent': 'redquynza-site-build/1.0' }, signal: AbortSignal.timeout(12000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j?.pids?.doi?.identifier || `10.5281/zenodo.${id}`;
+  } catch {
+    return null;
+  }
+};
+const bases: (typeof BASES[number] & { doi: string })[] = [];
+// MOSTRAR_BASES=1 la muestra aunque siga en borrador (solo para revisar en local).
+for (const b of BASES) {
+  const doi = (await publicada(b.id)) || (process.env.MOSTRAR_BASES === '1' ? `10.5281/zenodo.${b.id}` : null);
+  if (doi) bases.push({ ...b, doi });
+}
 ---
 <Base
   title="Repositorio abierto sobre violencia urbana y paz: artículos y datos · RED Quynza"
@@ -33,7 +68,35 @@ const d = await cargar(fetch, true);
       </div>
     </section>
 
-    <section class="block" id="recientes">
+    {bases.length > 0 && (
+      <section class="block" id="datos">
+        <div class="wrap">
+          <div class="sec-grid sec-head">
+            <div><p class="kicker">Bases de datos</p><h2>Datos abiertos para investigar la violencia</h2></div>
+            <p class="intro">Bases que la red arma a partir de fuentes oficiales y deja libres para que cualquiera las use. Se descargan gratis desde Zenodo y se citan con su DOI.</p>
+          </div>
+          {bases.map((b) => (
+            <article class="base">
+              <div class="base-txt">
+                <p class="base-per">{b.periodo}</p>
+                <h3>{b.titulo}</h3>
+                <p>{b.texto}</p>
+                <div class="actions">
+                  <a class="btn solid" href={`https://zenodo.org/records/${b.id}`} target="_blank" rel="noopener">Descargar la base</a>
+                  <a class="btn ghost" href={b.fuente} target="_blank" rel="noopener">Fuente: DANE</a>
+                </div>
+                <p class="base-doi">Para citarla: RED Quynza (2026). <a href={`https://doi.org/${b.doi}`} target="_blank" rel="noopener">doi.org/{b.doi}</a></p>
+              </div>
+              <dl class="base-cifras">
+                {b.cifras.map(([n, l]) => (<div><dt>{n}</dt><dd>{l}</dd></div>))}
+              </dl>
+            </article>
+          ))}
+        </div>
+      </section>
+    )}
+
+    <section class={bases.length > 0 ? 'block tint-sand' : 'block'} id="recientes">
       <div class="wrap">
         <div class="sec-grid sec-head">
           <div><p class="kicker">Lo más reciente</p><h2>Últimos documentos</h2></div>
@@ -44,7 +107,7 @@ const d = await cargar(fetch, true);
       </div>
     </section>
 
-    <section class="block tint-sand" id="nodos">
+    <section class={bases.length > 0 ? 'block' : 'block tint-sand'} id="nodos">
       <div class="wrap">
         <div class="sec-grid sec-head">
           <div><p class="kicker">Desde los territorios</p><h2>Por nodo y por tema</h2></div>
@@ -105,6 +168,19 @@ const d = await cargar(fetch, true);
     </section>
   </main>
 </Base>
+
+<style>
+  .base{ display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:clamp(2rem,5vw,4rem); align-items:center; background:var(--surface); border:1.5px solid var(--line); border-radius:calc(var(--radius) + 6px); padding:clamp(1.6rem,4vw,3rem); }
+  .base + .base{ margin-top:1.5rem; }
+  .base h3{ font-family:var(--serif); font-size:clamp(1.6rem,3vw,2.2rem); line-height:1.1; margin:.3rem 0 1rem; }
+  .base-per{ margin:0; font-weight:600; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:var(--coral-ink); }
+  .base .actions{ display:flex; flex-wrap:wrap; gap:.8rem; margin-top:1.6rem; }
+  .base-doi{ margin:1.2rem 0 0; font-size:.92rem; }
+  .base-cifras{ display:grid; grid-template-columns:1fr 1fr; gap:1.6rem 1.2rem; margin:0; }
+  .base-cifras dt{ font-family:var(--serif); font-weight:650; font-size:clamp(2rem,4vw,2.9rem); line-height:1; letter-spacing:-.03em; color:var(--teal-ink); font-variant-numeric:tabular-nums; }
+  .base-cifras dd{ margin:.35rem 0 0; font-weight:600; color:var(--ink); }
+  @media (max-width: 820px){ .base{ grid-template-columns:1fr; } }
+</style>
 
 <script>
   // Trae de Zenodo lo más nuevo para que la página no dependa de volver a desplegar.
