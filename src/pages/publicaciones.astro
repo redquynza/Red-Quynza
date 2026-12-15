@@ -29,7 +29,7 @@ const publicada = async (id: number): Promise<string | null> => {
     const r = await fetch(`https://zenodo.org/api/records/${id}`, { headers: { 'User-Agent': 'redquynza-site-build/1.0' }, signal: AbortSignal.timeout(12000) });
     if (!r.ok) return null;
     const j = await r.json();
-    return j?.pids?.doi?.identifier || `10.5281/zenodo.${id}`;
+    return j?.doi || j?.pids?.doi?.identifier || `10.5281/zenodo.${id}`;
   } catch {
     return null;
   }
